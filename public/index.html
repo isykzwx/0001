@@ -1,0 +1,673 @@
+<!-- public/index.html -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supermercados Pinheirão - Sistema de Estoque</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Montserrat', sans-serif; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <div class="logo-icon">SP</div>
+                <div class="logo-text">
+                    <h1>Supermercados Pinheirão</h1>
+                    <small>Sistema de Controle de Estoque</small>
+                </div>
+            </div>
+            <div style="display: flex; gap: 12px;">
+                <button class="btn btn-secondary" onclick="exportData()" title="Exportar Dados">
+                    💾 Backup
+                </button>
+                <button class="btn btn-primary" onclick="openModal('productModal')">
+                    ➕ Novo Produto
+                </button>
+            </div>
+        </header>
+
+        <!-- Dashboard -->
+        <div class="dashboard">
+            <div class="card">
+                <div class="card-header">📦 Total de Produtos</div>
+                <div class="card-value" id="totalProducts">0</div>
+                <div class="card-label">Itens cadastrados no sistema</div>
+            </div>
+            <div class="card">
+                <div class="card-header">📊 Unidades em Estoque</div>
+                <div class="card-value" id="totalStock">0</div>
+                <div class="card-label">Total de produtos disponíveis</div>
+            </div>
+            <div class="card">
+                <div class="card-header">💰 Valor do Estoque</div>
+                <div class="card-value" id="stockValue">R$ 0,00</div>
+                <div class="card-label">Valor total em mercadoria</div>
+            </div>
+            <div class="card">
+                <div class="card-header">⚠️ Produtos em Alerta</div>
+                <div class="card-value" id="lowStock" style="color: var(--danger);">0</div>
+                <div class="card-label">Estoque abaixo do mínimo</div>
+            </div>
+        </div>
+
+        <!-- Conteúdo Principal -->
+        <div class="section">
+            <!-- Abas -->
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('products', this)">
+                    📦 Produtos
+                </button>
+                <button class="tab" onclick="switchTab('movements', this)">
+                    🔄 Movimentações
+                </button>
+                <button class="tab" onclick="switchTab('alerts', this)">
+                    🔔 Alertas
+                </button>
+            </div>
+
+            <!-- Aba Produtos -->
+            <div id="productsTab" class="tab-content active">
+                <div class="search-bar">
+                    <input type="text" class="search-input" id="searchInput" 
+                           placeholder="🔍 Buscar por nome ou código do produto..." 
+                           onkeyup="searchProducts()">
+                    <button class="btn btn-success" onclick="loadProducts()">
+                        🔄 Atualizar
+                    </button>
+                </div>
+                
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Produto</th>
+                                <th>Código</th>
+                                <th>Categoria</th>
+                                <th>Qtd Atual</th>
+                                <th>Preço Venda</th>
+                                <th>Status</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productsList">
+                            <!-- Dinâmico -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Aba Movimentações -->
+            <div id="movementsTab" class="tab-content">
+                <div class="movement-type">
+                    <div class="movement-btn active" onclick="setMovementType('entrada', this)">
+                        <div style="font-size: 32px; margin-bottom: 8px;">📥</div>
+                        <div>ENTRADA</div>
+                        <small style="font-weight: 400; opacity: 0.8;">Compra/Fornecedor</small>
+                    </div>
+                    <div class="movement-btn" onclick="setMovementType('saida', this)">
+                        <div style="font-size: 32px; margin-bottom: 8px;">📤</div>
+                        <div>SAÍDA</div>
+                        <small style="font-weight: 400; opacity: 0.8;">Venda/Perda</small>
+                    </div>
+                </div>
+
+                <form onsubmit="saveMovement(event)" style="max-width: 600px;">
+                    <div class="form-group">
+                        <label>Selecione o Produto *</label>
+                        <select id="moveProduct" required>
+                            <option value="">-- Escolha um produto --</option>
+                        </select>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 15px;">
+                        <div class="form-group">
+                            <label>Quantidade *</label>
+                            <input type="number" id="moveQty" min="1" required 
+                                   placeholder="0">
+                        </div>
+                        <div class="form-group">
+                            <label>Observação</label>
+                            <input type="text" id="moveNote" 
+                                   placeholder="Ex: Venda #123, Fornecedor XYZ">
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success" 
+                            style="width: 100%; padding: 16px; font-size: 16px; margin-top: 10px;">
+                        ✅ CONFIRMAR MOVIMENTAÇÃO
+                    </button>
+                </form>
+
+                <hr style="margin: 40px 0; border: none; border-top: 2px solid #e0e0e0;">
+                
+                <h3 style="margin-bottom: 20px; color: var(--primary-dark);">
+                    📜 Histórico de Movimentações
+                </h3>
+                <div id="movementsList"></div>
+            </div>
+
+            <!-- Aba Alertas -->
+            <div id="alertsTab" class="tab-content">
+                <div id="alertsList"></div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer style="text-align: center; padding: 30px; color: var(--gray); font-size: 13px;">
+            <p>🛒 Supermercados Pinheirão - É tudo de bom pra você! ®</p>
+            <p style="margin-top: 5px; opacity: 0.7;">Sistema de Estoque v1.0</p>
+        </footer>
+    </div>
+
+    <!-- Modal Novo Produto -->
+    <div class="modal" id="productModal">
+        <div class="modal-content">
+            <h2>📦 Cadastrar Novo Produto</h2>
+            
+            <form id="productForm" onsubmit="saveProduct(event)">
+                <div class="form-group">
+                    <label>Nome do Produto *</label>
+                    <input type="text" id="prodName" required 
+                           placeholder="Ex: Arroz Tipo 1 5kg">
+                </div>
+                
+                <div class="form-group">
+                    <label>Código/SKU *</label>
+                    <input type="text" id="prodCode" required 
+                           placeholder="Ex: ARZ-001">
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label>Quantidade Inicial *</label>
+                        <input type="number" id="prodQty" min="0" required value="0">
+                    </div>
+                    <div class="form-group">
+                        <label>Estoque Mínimo *</label>
+                        <input type="number" id="prodMin" min="1" required value="10">
+                    </div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label>Preço de Venda (R$) *</label>
+                        <input type="number" id="prodPrice" min="0" step="0.01" required 
+                               placeholder="0,00">
+                    </div>
+                    <div class="form-group">
+                        <label>Preço de Custo (R$)</label>
+                        <input type="number" id="prodCost" min="0" step="0.01" 
+                               placeholder="0,00">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Categoria</label>
+                    <input type="text" id="prodCategory" list="categoriesList" 
+                           placeholder="Ex: Alimentos, Bebidas, Limpeza...">
+                    <datalist id="categoriesList"></datalist>
+                </div>
+                
+                <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 25px;">
+                    <button type="button" class="btn btn-secondary" 
+                            onclick="closeModal('productModal')" 
+                            style="background: #e0e0e0; color: #333;">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-success">
+                        💾 Salvar Produto
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Editar Produto -->
+    <div class="modal" id="editModal">
+        <div class="modal-content">
+            <h2>✏️ Editar Produto</h2>
+            
+            <form id="editForm" onsubmit="updateProduct(event)">
+                <input type="hidden" id="editId">
+                
+                <div class="form-group">
+                    <label>Nome do Produto</label>
+                    <input type="text" id="editName" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>Código/SKU</label>
+                    <input type="text" id="editCode" required>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label>Preço de Venda (R$)</label>
+                        <input type="number" id="editPrice" min="0" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Preço de Custo (R$)</label>
+                        <input type="number" id="editCost" min="0" step="0.01">
+                    </div>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label>Estoque Mínimo</label>
+                        <input type="number" id="editMin" min="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Categoria</label>
+                        <input type="text" id="editCategory">
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 25px;">
+                    <button type="button" class="btn btn-secondary" 
+                            onclick="closeModal('editModal')"
+                            style="background: #e0e0e0; color: #333;">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-success">
+                        💾 Atualizar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // Mesmo JavaScript de antes (mantido igual)
+        const API = 'http://localhost:3000/api';
+        let currentMovementType = 'entrada';
+        let allProducts = [];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadProducts();
+            loadStats();
+            loadMovements();
+        });
+
+        async function loadProducts() {
+            showLoading(true);
+            try {
+                const res = await fetch(API + '/products');
+                const data = await res.json();
+                allProducts = data.data || [];
+                renderProducts(allProducts);
+                updateMoveSelect(allProducts);
+            } catch (err) {
+                showToast('❌ Erro ao carregar produtos');
+            }
+            showLoading(false);
+        }
+
+        function renderProducts(products) {
+            const tbody = document.getElementById('productsList');
+            if (products.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">Nenhum produto cadastrado. Clique em "Novo Produto" para começar!</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = products.map(p => {
+                let status = '<span class="badge badge-success">✓ EM ESTOQUE</span>';
+                let statusClass = '';
+                if (p.quantity === 0) {
+                    status = '<span class="badge badge-danger">✗ ESGOTADO</span>';
+                    statusClass = 'style="background: #FFEBEE;"';
+                } else if (p.quantity <= p.min_stock) {
+                    status = '<span class="badge badge-warning">⚠ BAIXO</span>';
+                    statusClass = 'style="background: #FFF8E1;"';
+                }
+                
+                return '<tr ' + statusClass + '>' +
+                    '<td><strong>' + p.name + '</strong></td>' +
+                    '<td><code style="background: black; padding: 4px 8px; border-radius: 4px;">' + p.code + '</code></td>' +
+                    '<td>' + (p.category || '-') + '</td>' +
+                    '<td><strong style="font-size: 18px;">' + p.quantity + '</strong> <small style="color: #999;">/ min: ' + p.min_stock + '</small></td>' +
+                    '<td style="font-weight: 700; color: var(--primary-dark);">R$ ' + parseFloat(p.price).toFixed(2) + '</td>' +
+                    '<td>' + status + '</td>' +
+                    '<td class="actions">' +
+                        '<button class="btn-icon" onclick="editProduct(' + p.id + ')" style="background: #E3F2FD; color: var(--primary);" title="Editar">✏️</button>' +
+                        '<button class="btn-icon" onclick="deleteProduct(' + p.id + ')" style="background: #FFEBEE; color: var(--danger);" title="Excluir">🗑️</button>' +
+                    '</td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        function updateMoveSelect(products) {
+            const select = document.getElementById('moveProduct');
+            select.innerHTML = '<option value="">-- Escolha um produto --</option>' +
+                products.map(p => '<option value="' + p.id + '">' + p.name + ' (Estoque: ' + p.quantity + ')</option>').join('');
+        }
+
+        async function loadStats() {
+            try {
+                const res = await fetch(API + '/stats');
+                const data = await res.json();
+                document.getElementById('totalProducts').textContent = data.totalProducts;
+                document.getElementById('totalStock').textContent = data.totalStock;
+                document.getElementById('stockValue').textContent = 'R$ ' + parseFloat(data.stockValue).toFixed(2).replace('.', ',');
+                document.getElementById('lowStock').textContent = data.lowStock;
+            } catch (err) {
+                console.error('Erro stats:', err);
+            }
+        }
+
+        async function loadMovements() {
+            try {
+                const res = await fetch(API + '/movements');
+                const data = await res.json();
+                renderMovements(data.data || []);
+                renderAlerts(allProducts);
+            } catch (err) {
+                console.error('Erro movements:', err);
+            }
+        }
+
+        function renderMovements(movements) {
+            const container = document.getElementById('movementsList');
+            if (movements.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">Nenhuma movimentação registrada ainda</p>';
+                return;
+            }
+            
+            container.innerHTML = movements.slice(0, 20).map(m => {
+                const date = new Date(m.created_at).toLocaleString('pt-BR');
+                const icon = m.type === 'entrada' ? '📥 ENTRADA' : '📤 SAÍDA';
+                const color = m.type === 'entrada' ? 'entrada' : 'saida';
+                return '<div class="history-item ' + color + '">' +
+                    '<div style="font-size: 12px; color: #666; margin-bottom: 8px; font-weight: 600;">' + date + '</div>' +
+                    '<div style="font-size: 16px; margin-bottom: 5px;"><strong>' + icon + '</strong> - ' + m.product_name + '</div>' +
+                    '<div style="font-size: 18px; font-weight: 700; margin: 8px 0;">' + (m.type === 'entrada' ? '+' : '-') + m.quantity + ' unidades</div>' +
+                    '<div style="font-size: 13px; color: #666;">Estoque: ' + m.previous_stock + ' → <strong>' + m.new_stock + '</strong></div>' +
+                    (m.note && m.note !== '-' ? '<div style="font-size: 12px; color: #999; margin-top: 8px; font-style: italic;">📝 ' + m.note + '</div>' : '') +
+                '</div>';
+            }).join('');
+        }
+
+        function renderAlerts(products) {
+            const alerts = products.filter(p => p.quantity <= p.min_stock);
+            const container = document.getElementById('alertsList');
+            
+            if (alerts.length === 0) {
+                container.innerHTML = '<div style="text-align: center; padding: 60px 20px;">' +
+                    '<div style="font-size: 64px; margin-bottom: 20px;">✅</div>' +
+                    '<h3 style="color: var(--primary); margin-bottom: 10px;">Tudo certo!</h3>' +
+                    '<p style="color: #666;">Nenhum produto com estoque baixo no momento.</p>' +
+                '</div>';
+                return;
+            }
+            
+            container.innerHTML = '<div style="margin-bottom: 20px; padding: 15px; background: #FFF3E0; border-radius: 8px; color: #E65100; font-weight: 600;">' +
+                '⚠️ ATENÇÃO: ' + alerts.length + ' produto(s) precisam de reposição urgente!' +
+            '</div>' + 
+            alerts.map(p => 
+                '<div class="alert">' +
+                    '<span style="font-size: 24px;">⚠️</span>' +
+                    '<div style="flex: 1;">' +
+                        '<div style="font-size: 16px; font-weight: 700; margin-bottom: 5px;">' + p.name + '</div>' +
+                        '<div style="font-size: 14px;">Código: <strong>' + p.code + '</strong> | Categoria: ' + (p.category || '-') + '</div>' +
+                        '<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(211,47,47,0.2);">' +
+                            'Estoque atual: <strong style="font-size: 18px;">' + p.quantity + '</strong> unidades ' +
+                            '<span style="color: #999;">(mínimo recomendado: ' + p.min_stock + ')</span>' +
+                        '</div>' +
+                    '</div>' +
+                    '<button onclick="openMovementForProduct(' + p.id + ')" class="btn btn-success" style="white-space: nowrap;">📥 Repor</button>' +
+                '</div>'
+            ).join('');
+        }
+
+        async function saveProduct(e) {
+            e.preventDefault();
+            showLoading(true);
+            
+            const product = {
+                name: document.getElementById('prodName').value,
+                code: document.getElementById('prodCode').value.toUpperCase(),
+                quantity: parseInt(document.getElementById('prodQty').value),
+                price: parseFloat(document.getElementById('prodPrice').value),
+                cost: parseFloat(document.getElementById('prodCost').value) || 0,
+                minStock: parseInt(document.getElementById('prodMin').value) || 10,
+                category: document.getElementById('prodCategory').value
+            };
+            
+            try {
+                const res = await fetch(API + '/products', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(product)
+                });
+                
+                const data = await res.json();
+                if (data.success) {
+                    closeModal('productModal');
+                    document.getElementById('productForm').reset();
+                    loadProducts();
+                    loadStats();
+                    loadMovements();
+                    showToast('✅ Produto cadastrado com sucesso!');
+                } else {
+                    showToast('❌ ' + (data.error || 'Erro ao salvar'));
+                }
+            } catch (err) {
+                showToast('❌ Erro de conexão com o servidor');
+            }
+            showLoading(false);
+        }
+
+        async function updateProduct(e) {
+            e.preventDefault();
+            showLoading(true);
+            
+            const id = document.getElementById('editId').value;
+            const product = {
+                name: document.getElementById('editName').value,
+                code: document.getElementById('editCode').value.toUpperCase(),
+                price: parseFloat(document.getElementById('editPrice').value),
+                cost: parseFloat(document.getElementById('editCost').value) || 0,
+                minStock: parseInt(document.getElementById('editMin').value) || 5,
+                category: document.getElementById('editCategory').value
+            };
+            
+            try {
+                const res = await fetch(API + '/products/' + id, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(product)
+                });
+                
+                const data = await res.json();
+                if (data.success) {
+                    closeModal('editModal');
+                    loadProducts();
+                    showToast('✅ Produto atualizado!');
+                } else {
+                    showToast('❌ Erro ao atualizar');
+                }
+            } catch (err) {
+                showToast('❌ Erro de conexão');
+            }
+            showLoading(false);
+        }
+
+        async function deleteProduct(id) {
+            const p = allProducts.find(x => x.id === id);
+            if (!confirm('Tem certeza que deseja excluir "' + p.name + '"?')) return;
+            
+            showLoading(true);
+            try {
+                const res = await fetch(API + '/products/' + id, { method: 'DELETE' });
+                const data = await res.json();
+                if (data.success) {
+                    loadProducts();
+                    loadStats();
+                    showToast('🗑️ Produto excluído!');
+                }
+            } catch (err) {
+                showToast('❌ Erro ao excluir');
+            }
+            showLoading(false);
+        }
+
+        function editProduct(id) {
+            const p = allProducts.find(x => x.id === id);
+            if (!p) return;
+            
+            document.getElementById('editId').value = p.id;
+            document.getElementById('editName').value = p.name;
+            document.getElementById('editCode').value = p.code;
+            document.getElementById('editPrice').value = p.price;
+            document.getElementById('editCost').value = p.cost || '';
+            document.getElementById('editMin').value = p.min_stock;
+            document.getElementById('editCategory').value = p.category || '';
+            
+            openModal('editModal');
+        }
+
+        async function saveMovement(e) {
+            e.preventDefault();
+            showLoading(true);
+            
+            const productId = document.getElementById('moveProduct').value;
+            const qty = parseInt(document.getElementById('moveQty').value);
+            
+            if (!productId) {
+                showToast('❌ Selecione um produto');
+                showLoading(false);
+                return;
+            }
+            
+            try {
+                const res = await fetch(API + '/movements', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        productId: parseInt(productId),
+                        type: currentMovementType,
+                        quantity: qty,
+                        note: document.getElementById('moveNote').value
+                    })
+                });
+                
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById('moveQty').value = '';
+                    document.getElementById('moveNote').value = '';
+                    loadProducts();
+                    loadStats();
+                    loadMovements();
+                    showToast((currentMovementType === 'entrada' ? '✅ Entrada' : '✅ Saída') + ' registrada com sucesso!');
+                } else {
+                    showToast('❌ ' + (data.error || 'Erro'));
+                }
+            } catch (err) {
+                showToast('❌ Erro de conexão');
+            }
+            showLoading(false);
+        }
+
+        function openMovementForProduct(id) {
+            switchTab('movements', document.querySelectorAll('.tab')[1]);
+            document.getElementById('moveProduct').value = id;
+            setMovementType('entrada', document.querySelector('.movement-btn'));
+        }
+
+        function setMovementType(type, btn) {
+            currentMovementType = type;
+            document.querySelectorAll('.movement-btn').forEach(b => {
+                b.classList.remove('active', 'saida');
+            });
+            btn.classList.add('active');
+            if (type === 'saida') btn.classList.add('saida');
+        }
+
+        function searchProducts() {
+            const term = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = allProducts.filter(p => 
+                p.name.toLowerCase().includes(term) || 
+                p.code.toLowerCase().includes(term)
+            );
+            renderProducts(filtered);
+        }
+
+        function switchTab(tab, btn) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(tab + 'Tab').classList.add('active');
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.add('active');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').classList.toggle('active', show);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        async function exportData() {
+            try {
+                const [productsRes, movementsRes] = await Promise.all([
+                    fetch(API + '/products'),
+                    fetch(API + '/movements')
+                ]);
+                
+                const products = await productsRes.json();
+                const movements = await movementsRes.json();
+                
+                const data = {
+                    supermercado: "Pinheirão",
+                    exportDate: new Date().toLocaleString('pt-BR'),
+                    products: products.data,
+                    movements: movements.data
+                };
+                
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'pinheirao_backup_' + new Date().toISOString().split('T')[0] + '.json';
+                a.click();
+                URL.revokeObjectURL(url);
+                
+                showToast('💾 Backup exportado com sucesso!');
+            } catch (err) {
+                showToast('❌ Erro ao exportar');
+            }
+        }
+
+        window.onclick = function(e) {
+            if (e.target.classList.contains('modal')) {
+                e.target.classList.remove('active');
+            }
+        }
+    </script>
+</body>
+</html>
